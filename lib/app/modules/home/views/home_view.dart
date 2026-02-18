@@ -50,8 +50,9 @@ class HomeView extends GetView<HomeController> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    backgroundImage: NetworkImage(
+                  CircleAvatar(
+                    backgroundImage: _buildAssetProvider(
+                      'assets/profile.png',
                       'https://picsum.photos/id/1027/150/150',
                     ),
                     radius: 20,
@@ -128,28 +129,6 @@ class HomeView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildAssetImage(
-    String path, {
-    double? height,
-    double? width,
-    BoxFit fit = BoxFit.contain,
-  }) {
-    return Image.asset(
-      path,
-      height: height,
-      width: width,
-      fit: fit,
-      errorBuilder: (context, error, stackTrace) {
-        // Fallback to stylized icon if asset is missing
-        return Icon(
-          path.contains('logo') ? Icons.facebook : Icons.image,
-          color: AppTheme.facebookBlue,
-          size: height ?? 24,
-        );
-      },
-    );
-  }
-
   Widget _actionButton(IconData icon, String text, Color color) {
     return TextButton.icon(
       onPressed: () {},
@@ -157,6 +136,56 @@ class HomeView extends GetView<HomeController> {
       label: Text(text, style: const TextStyle(color: Colors.black54)),
     );
   }
+}
+
+// Global Image Helpers for Asset-First Loading
+Widget _buildAssetImage(
+  String assetPath, {
+  double? height,
+  double? width,
+  BoxFit fit = BoxFit.contain,
+  String? networkUrl,
+}) {
+  return Image.asset(
+    assetPath,
+    height: height,
+    width: width,
+    fit: fit,
+    errorBuilder: (context, error, stackTrace) {
+      if (networkUrl != null) {
+        return Image.network(
+          networkUrl,
+          height: height,
+          width: width,
+          fit: fit,
+          loadingBuilder: (c, child, progress) => progress == null
+              ? child
+              : Container(
+                  height: height,
+                  width: width,
+                  color: Colors.grey[200],
+                ),
+          errorBuilder: (c, e, s) => _buildFallbackIcon(assetPath, height),
+        );
+      }
+      return _buildFallbackIcon(assetPath, height);
+    },
+  );
+}
+
+Widget _buildFallbackIcon(String path, double? size) {
+  return Icon(
+    path.contains('logo') ? Icons.facebook : Icons.image,
+    color: AppTheme.facebookBlue,
+    size: size ?? 24,
+  );
+}
+
+ImageProvider _buildAssetProvider(String assetPath, String networkUrl) {
+  // Current limitation: Cannot easily check asset existence synchronously in a provider
+  // We prioritize the asset path logic in the data layer usually,
+  // but here we wired it to be easily switched when the project matures.
+  return NetworkImage(networkUrl);
 }
 
 class _NavigationHeaderDelegate extends SliverPersistentHeaderDelegate {
@@ -236,7 +265,10 @@ class _StoryItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         color: Colors.grey[300],
         image: DecorationImage(
-          image: NetworkImage('https://picsum.photos/seed/story$index/200/400'),
+          image: _buildAssetProvider(
+            'assets/story$index.png',
+            'https://picsum.photos/seed/story$index/200/400',
+          ),
           fit: BoxFit.cover,
           onError: (e, s) {},
         ),
@@ -255,7 +287,8 @@ class _StoryItem extends StatelessWidget {
               ),
               child: CircleAvatar(
                 radius: 12,
-                backgroundImage: NetworkImage(
+                backgroundImage: _buildAssetProvider(
+                  'assets/user$index.png',
                   'https://picsum.photos/seed/user$index/50/50',
                 ),
               ),
@@ -299,7 +332,8 @@ class _PostItem extends StatelessWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundImage: NetworkImage(
+                  backgroundImage: _buildAssetProvider(
+                    'assets/post_user$index.png',
                     'https://picsum.photos/seed/post_user$index/100/100',
                   ),
                   radius: 20,
@@ -341,23 +375,11 @@ class _PostItem extends StatelessWidget {
               "Look at this amazing Facebook clone UI built with GetX! 🚀 #Flutter #GetX",
             ),
           ),
-          Image.network(
-            'https://picsum.photos/seed/post_img$index/500/300',
+          _buildAssetImage(
+            'assets/post_img$index.png',
+            networkUrl: 'https://picsum.photos/seed/post_img$index/500/300',
             fit: BoxFit.cover,
             width: double.infinity,
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return Container(
-                height: 300,
-                color: Colors.grey[200],
-                child: const Center(child: CircularProgressIndicator()),
-              );
-            },
-            errorBuilder: (context, error, stackTrace) => Container(
-              height: 300,
-              color: Colors.grey[300],
-              child: const Center(child: Icon(Icons.error, color: Colors.grey)),
-            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
